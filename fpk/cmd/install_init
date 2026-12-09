@@ -1,0 +1,8 @@
+#!/bin/bash
+# 安装前：准备数据目录（此时应用目录可能还不存在，不要动它）
+mkdir -p "${TRIM_PKGVAR}/data" 2>/dev/null
+if [ "$(id -u)" = "0" ]; then
+  chown -R openwebui:openwebui "${TRIM_PKGVAR}" 2>/dev/null
+fi
+chmod -R a+rwX "${TRIM_PKGVAR}" 2>/dev/null
+exit 0

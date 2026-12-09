@@ -1,0 +1,133 @@
+#!/bin/bash
+# Open WebUI · 启停与状态检查（fnOS FPK 生命周期脚本）
+# 运行时不依赖系统 Python/Docker：全部走包内自带的 python + pylibs
+
+PORT="${TRIM_SERVICE_PORT:-5002}"
+APP="${TRIM_APPDEST}"
+VAR="${TRIM_PKGVAR:-/var/apps/openwebui/var}"
+PY="${APP}/python/bin/python3"
+RUNNER="${APP}/runner.py"
+DATA="${VAR}/data"
+PID_FILE="${VAR}/openwebui.pid"
+LOG_FILE="${VAR}/openwebui.log"
+SECRET_FILE="${VAR}/secret_key"
+
+port_in_use() {
+  if command -v ss >/dev/null 2>&1; then
+    ss -ltn 2>/dev/null | grep -q ":${PORT} "
+    return $?
+  fi
+  curl -sf -o /dev/null --max-time 2 "http://127.0.0.1:${PORT}/health"
+}
+
+alive_pid() {
+  if [ -f "$PID_FILE" ]; then
+    pid="$(cat "$PID_FILE" 2>/dev/null | tr -d '[:space:]')"
+    if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+      echo "$pid"
+      return 0
+    fi
+  fi
+  return 1
+}
+
+start_app() {
+  if alive_pid >/dev/null 2>&1; then
+    return 0
+  fi
+  if [ ! -x "$PY" ]; then
+    echo "内置 Python 运行时缺失：$PY" > "${TRIM_TEMP_LOGFILE}"
+    return 1
+  fi
+  if [ ! -f "$RUNNER" ]; then
+    echo "应用文件不完整，缺少 $RUNNER" > "${TRIM_TEMP_LOGFILE}"
+    return 1
+  fi
+  if port_in_use; then
+    echo "端口 ${PORT} 已被其它程序占用，Open WebUI 无法启动。请先在应用中心停掉占用该端口的应用，或改用其它端口。" > "${TRIM_TEMP_LOGFILE}"
+    return 1
+  fi
+
+  mkdir -p "${DATA}" 2>/dev/null
+  if [ ! -s "$SECRET_FILE" ]; then
+    head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' > "$SECRET_FILE"
+  fi
+  SECRET="$(cat "$SECRET_FILE" 2>/dev/null | tr -d '[:space:]')"
+
+  cd "$VAR" || return 1
+
+  # 可选：用户在 ${VAR}/openwebui.env 里覆盖环境变量（一行一个 KEY=VALUE）
+  if [ -f "${VAR}/openwebui.env" ]; then
+    set -a
+    . "${VAR}/openwebui.env"
+    set +a
+  fi
+
+  DATA_DIR="$DATA" \
+  WEBUI_SECRET_KEY="${WEBUI_SECRET_KEY:-$SECRET}" \
+  HOST="0.0.0.0" PORT="$PORT" \
+  PYTHONPATH="${APP}/pylibs" \
+  PYTHONUNBUFFERED=1 \
+  PYTHONDONTWRITEBYTECODE=1 \
+  HOME="$VAR" \
+  HF_HOME="${HF_HOME:-${APP}/models}" \
+  SENTENCE_TRANSFORMERS_HOME="${SENTENCE_TRANSFORMERS_HOME:-${APP}/models}" \
+  HF_HUB_OFFLINE="${HF_HUB_OFFLINE:-1}" TRANSFORMERS_OFFLINE="${TRANSFORMERS_OFFLINE:-1}" \
+  OFFLINE_MODE="${OFFLINE_MODE:-True}" \
+  ENABLE_VERSION_UPDATE_CHECK="${ENABLE_VERSION_UPDATE_CHECK:-False}" \
+  ANONYMIZED_TELEMETRY="${ANONYMIZED_TELEMETRY:-False}" DO_NOT_TRACK="True" \
+  nohup "$PY" "$RUNNER" serve --host 0.0.0.0 --port "$PORT" >> "$LOG_FILE" 2>&1 &
+  echo $! > "$PID_FILE"
+
+  i=0
+  while [ $i -lt 180 ]; do
+    i=$((i + 1))
+    sleep 1
+    if ! kill -0 "$(cat "$PID_FILE" 2>/dev/null)" 2>/dev/null; then
+      echo "Open WebUI 启动失败，详见 ${LOG_FILE}" > "${TRIM_TEMP_LOGFILE}"
+      return 1
+    fi
+    if port_in_use; then
+      return 0
+    fi
+  done
+  echo "Open WebUI 在 180 秒内没有监听 ${PORT} 端口，详见 ${LOG_FILE}" > "${TRIM_TEMP_LOGFILE}"
+  return 1
+}
+
+stop_app() {
+  pid="$(alive_pid 2>/dev/null)"
+  if [ -n "$pid" ]; then
+    kill "$pid" 2>/dev/null
+    n=0
+    while [ $n -lt 15 ] && kill -0 "$pid" 2>/dev/null; do
+      n=$((n + 1))
+      sleep 1
+    done
+    kill -9 "$pid" 2>/dev/null
+  fi
+  rm -f "$PID_FILE"
+  pkill -f "${APP}/runner.py" 2>/dev/null
+  return 0
+}
+
+case "$1" in
+  start)
+    start_app || exit 1
+    exit 0
+    ;;
+  stop)
+    stop_app
+    exit 0
+    ;;
+  status)
+    if alive_pid >/dev/null 2>&1; then
+      exit 0
+    fi
+    rm -f "$PID_FILE"
+    exit 3
+    ;;
+  *)
+    exit 1
+    ;;
+esac

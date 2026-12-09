@@ -1,0 +1,13 @@
+{
+  ".url": {
+    "openwebui.main": {
+      "title": "Open WebUI",
+      "icon": "images/icon-{0}.png",
+      "type": "url",
+      "protocol": "http",
+      "port": "5002",
+      "url": "/",
+      "allUsers": true
+    }
+  }
+}

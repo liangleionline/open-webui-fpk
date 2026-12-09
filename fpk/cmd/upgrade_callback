@@ -1,0 +1,8 @@
+#!/bin/bash
+# 升级完成：数据目录沿用 ${TRIM_PKGVAR}/data，只需保证权限
+mkdir -p "${TRIM_PKGVAR}/data" 2>/dev/null
+if [ "$(id -u)" = "0" ]; then
+  chown -R openwebui:openwebui "${TRIM_PKGVAR}" 2>/dev/null
+fi
+chmod -R a+rwX "${TRIM_PKGVAR}" 2>/dev/null
+exit 0

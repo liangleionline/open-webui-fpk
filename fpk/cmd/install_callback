@@ -1,0 +1,8 @@
+#!/bin/bash
+# 安装完成：确保运行用户对数据目录有读写权限（应用文件只读即可）
+mkdir -p "${TRIM_PKGVAR}/data" 2>/dev/null
+if [ "$(id -u)" = "0" ]; then
+  chown -R openwebui:openwebui "${TRIM_PKGVAR}" 2>/dev/null
+fi
+chmod -R a+rwX "${TRIM_PKGVAR}" 2>/dev/null
+exit 0

@@ -1,0 +1,5 @@
+#!/bin/bash
+# 卸载完成：只清进程残留，${TRIM_PKGVAR}/data 里的对话与账号数据保留
+rm -f "${TRIM_PKGVAR}/openwebui.pid" 2>/dev/null
+pkill -f "runner.py serve" 2>/dev/null
+exit 0
