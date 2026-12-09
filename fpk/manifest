@@ -1,5 +1,5 @@
 appname=openwebui
-version=0.14.0
+version=0.14.1
 display_name=Open WebUI
 desc=Open WebUI 的飞牛原生应用版：自带 Python 运行时与依赖，不依赖 Docker，安装即用。装好后访问 5002 端口即可注册管理员账号，接入任何 OpenAI 兼容接口（Ollama、vLLM、DeepSeek、通义、月之暗面等）。数据存在应用自己的数据目录里，升级不丢。
 platform=x86
@@ -15,4 +15,4 @@ ctl_stop=true
 service_port=5002
 checkport=true
 install_type=
-changelog=首个版本：基于 Open WebUI 0.14.0 打包，内置 Python 3.12 运行时、依赖与向量化模型，默认端口 5002，数据放在应用数据目录，支持覆盖升级。
+changelog=0.14.1：修复启动失败（KeyError: 'PATH'）——飞牛调起脚本时环境里没有 PATH，已显式补上；端口检测增加无外部命令的兜底方式。

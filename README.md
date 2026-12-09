@@ -2,7 +2,7 @@
 
 把 [Open WebUI](https://github.com/open-webui/open-webui) 打包成飞牛 fnOS 的原生 `.fpk` 应用：**不跑 Docker**，跟飞牛自己的应用一样由应用中心启动、停止、升级。
 
-当前打包版本：**Open WebUI 0.14.0**（上游最新 tag）
+当前打包版本：**0.14.1**（上游 Open WebUI 0.14.0 + 打包修复，上游 0.14.0 为最新 tag）
 
 ## 为什么不用 Docker
 
@@ -21,7 +21,7 @@
 
 ## 安装
 
-1. 应用中心 → 手动安装 → 上传 `openwebui-0.14.0.fpk`
+1. 应用中心 → 手动安装 → 上传 `openwebui-0.14.1.fpk`
 2. 安装完成后启动，首次启动要做数据库初始化，**等 1～3 分钟**（状态从"启动中"变成"运行中"）
 3. 打开桌面图标或访问 `http://NAS地址:5002`
 
@@ -57,13 +57,17 @@ ENABLE_SIGNUP=False         # 关掉注册
 DEFAULT_MODELS=qwen2.5:7b   # 默认模型
 ```
 
+## 已修的问题
+
+- **0.14.1**：飞牛调起 `cmd/main` 时环境里没有 `PATH`，pydub 在 import 时读 `os.environ["PATH"]` 直接抛 `KeyError`，应用起不来。现在脚本自己补齐 `PATH`，并加了不依赖外部命令的端口探测兜底。
+
 ## 自己构建
 
 需要 Linux x86_64 环境，以及 `uv`、`fnpack`（飞牛官方打包工具）：
 
 ```bash
 bash scripts/prepare-runtime.sh 0.14.0   # 拉 Python + 依赖 + 向量模型，约 2.8GB
-bash scripts/build-fpk.sh                # 产出 dist/openwebui-0.14.0.fpk
+bash scripts/build-fpk.sh                # 产出 dist/openwebui-0.14.1.fpk
 ```
 
 目录结构：

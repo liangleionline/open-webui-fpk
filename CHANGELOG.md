@@ -1,5 +1,13 @@
 # 更新记录
 
+## 0.14.1 · 2026-12-09
+
+修复真机安装后启动失败的问题（日志里是 `KeyError: 'PATH'` 导致的 Traceback）。
+
+- `cmd/main` 显式补齐 `PATH`。飞牛调起生命周期脚本时环境变量非常干净，连 `PATH` 都没有，pydub 在 import 阶段读 `os.environ["PATH"]` 就会抛异常
+- 端口探测改为三级兜底：`ss` → `curl /health` → bash 内置 `/dev/tcp`，不依赖 NAS 上是否有某个命令
+- 用 `env -i` 模拟飞牛的空环境实测通过（起服务、/health 200）
+
 ## 0.14.0 · 2026-12-09
 
 首个版本，对齐上游 Open WebUI v0.14.0。

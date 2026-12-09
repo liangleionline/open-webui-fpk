@@ -2,6 +2,11 @@
 # Open WebUI · 启停与状态检查（fnOS FPK 生命周期脚本）
 # 运行时不依赖系统 Python/Docker：全部走包内自带的 python + pylibs
 
+# fnOS 调起生命周期脚本时环境很干净，可能连 PATH 都没有；
+# 而 pydub 等库会直接读 os.environ["PATH"]，缺了会在 import 阶段崩（KeyError: 'PATH'）
+PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin${PATH:+:$PATH}"
+export PATH
+
 PORT="${TRIM_SERVICE_PORT:-5002}"
 APP="${TRIM_APPDEST}"
 VAR="${TRIM_PKGVAR:-/var/apps/openwebui/var}"
@@ -14,10 +19,14 @@ SECRET_FILE="${VAR}/secret_key"
 
 port_in_use() {
   if command -v ss >/dev/null 2>&1; then
-    ss -ltn 2>/dev/null | grep -q ":${PORT} "
-    return $?
+    ss -ltn 2>/dev/null | grep -q ":${PORT} " && return 0
   fi
-  curl -sf -o /dev/null --max-time 2 "http://127.0.0.1:${PORT}/health"
+  if curl -sf -o /dev/null --max-time 2 "http://127.0.0.1:${PORT}/health" 2>/dev/null; then
+    return 0
+  fi
+  # 兜底：bash 自带 /dev/tcp，不依赖任何外部命令
+  (exec 3<>"/dev/tcp/127.0.0.1/${PORT}") 2>/dev/null && return 0
+  return 1
 }
 
 alive_pid() {
